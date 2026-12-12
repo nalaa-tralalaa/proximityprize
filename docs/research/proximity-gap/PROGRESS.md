@@ -9,6 +9,47 @@ $p\ge2^{178}$ this gives first failure at least **319,491,880**.
 Lean checks the summation, degree-six comparison and budget implications.
 The geometry remains written. Two programs check the finite inequalities.
 
+**2026-12-12 · Short intersections and three tighter list bounds.**
+At $n=2^{30}$ over prime fields $p\ge P_{\rm BLS}$ the new written
+first-failure floors are [350,504,290](short-half.md),
+[599,590,325](twenty-nine-quarter.md) and [869,444,254](dual-sixteenth.md)
+at half, quarter and sixteenth rate. They apply to every injective grid
+and every positive width. The [eighth-rate result](stopped-eighth.md)
+remains 763,053,026. All four exact crossings are open.
+
+[Short syndrome intersections](syndrome-depth.md) give a decision
+test with Lean proofs of the abstract rank and separation steps.
+At the next half-rate integer the written test needs at most 72,741
+spans. The [terminal-plane estimate](short-syndrome-plane.md)
+and [compatible deformations](list-deformation-line.md) give
+separate reductions to lines. [Polynomial Pell equations](list-square-classes.md)
+bound the sizes of individual square classes, with a
+[sharp BLS coset result](list-square-fifteen.md).
+
+**2026-12-12 · Two extra agreements and partial fibers.**
+At all four rates on cosets of order $n\mid p-1$, the written
+[list bound at $k+2$](four-error-degree-descent.md) is
+$O(P(n^{-5/3}+1/p))$ at every width, where $P=\binom n{k+1}/n$.
+The product and sum construction matches it up to constants for
+$p\le n^{5/3}$. Lean checks the arithmetic of the curve iteration.
+For first-prime quarter-rate MCA, the
+[partial-fiber restriction](quarter-partial-concentration.md)
+excludes three branch values for the required rational map at
+**447,392,428 through 449,088,962** errors.
+[Outer degrees five and six](quarter-partial-monodromy.md) impose
+alternating or symmetric monodromy after dividing out the specified
+inner symmetries. Lean checks the numerical and support inequalities.
+The geometric implications are written, and these restrictions leave
+the unrestricted thresholds open.
+
+**2026-12-12 · Signed Paley bounds on participating rows.**
+[Mixed energy](paley-mixed-participation.md) bounds the original
+signed matrix on rows with many shared differences. The overlap
+inequality is proved in Lean. At near square-root size,
+[all nonzero paired-ratio shifts](paley-all-shifts.md) reduce to
+a short list of [quadratic rules](paley-ratio-rules.md).
+These written reductions leave arbitrary-set cancellation open.
+
 **2026-12-12 · A mixed bound on second and third jets at quarter rate.**
 The [new Taylor calculation](mca-quarter-mixed.md) raises the written
 Grand MCA first-failure lower bound from **588,088,325** to **588,098,623**
@@ -363,6 +404,26 @@ whenever the budget is smaller than the field. At tolerance $2^{-128}$,
 also gives equivalence with scalar lists at every radius on every
 injective grid of redundancy at most $4\cdot2^{128}-3$. The sharper
 mixed-subset count beyond this range is a written argument.
+
+**2026-12-12 · Shifted products below the cube-root scale.**
+[Moving the shift by shared powers](paley-common-powers.md) gives
+a power saving at minimum size $p^{5/16+\epsilon}$ for proper
+generalized geometric progressions of bounded rank at distinct
+centers with a linear phase on each side. This includes two
+multiplicative cosets of unrelated orders. The ordinary mean on
+the prescribed-product list and MCA families now has grid threshold
+$p^{5/32+\epsilon}$ for unrelated off-grid points. Lean proves the
+mixed trace inequality on finite abelian groups. The character and
+incidence estimates are written. Arbitrary sets remain open.
+
+**2026-12-12 · Filling the last site of a reserved MCA fiber.**
+[Reciprocal pairs](paley-reciprocal-fiber.md) give $(t+1)m$
+agreements for at least $0.49h^2$ distinct bad scalars on both
+named primes with $h=2^{30}$ quotient sites and $m$ sites per
+fiber. This improves one family by one agreement. The overall
+failure bounds are unchanged. At distinct centers the normalized
+Paley operator norm is below $0.81$ on the paired support laws.
+Lean verifies the polynomial identities. The estimates are written.
 
 **2026-12-12 · Padded MCA and deleted evaluation points.**
 The [Paley estimate on overlapping grids](paley-deleted-center.md)
