@@ -445,124 +445,76 @@ def has_required_heading(text: str, heading: str) -> bool:
     return False
 
 
-def _flow_scalar_has_second_mapping_colon(value: str) -> bool:
-    """True if a flow collection holds a plain scalar with a second
-    mapping colon.
+class _FlowCollection:
+    """Track delimiters, quotes and mapping colons across YAML flow lines.
 
-    Inside ``{title: Foo: Bar}`` the first ``': '`` is the mapping
-    separator, so the second one is the same invalid YAML as a plain
-    scalar ``title: Foo: Bar`` -- but the whole value was exempted as
-    a flow collection, however broken its contents.  Scan segment by
-    segment (split on flow delimiters outside quotes): a segment may
-    carry at most one mapping colon -- a colon followed by space/tab,
-    by a flow delimiter, or ending the segment -- while colons glued
-    to the next word (``Foo:Bar``, URLs, ``12:30``) and colons inside
-    quoted scalars do not count.  A quote only opens a quoted scalar
-    where a scalar can start, so an apostrophe inside a plain scalar
-    (``It's: fine``) does not hide its colon.
+    A comma begins another item. A segment may contain one mapping colon
+    (`{title: Foo}`), but not two (`{title: Foo: Bar}`). Consume the original
+    text so a # inside a quoted item cannot hide the closing bracket or
+    the rest of the mapping.
     """
 
-    quote: str | None = None
-    colons = 0
-    scalar_start = 0
-    index = 0
-    while index < len(value):
-        char = value[index]
-        if quote is not None:
-            if quote == '"' and char == "\\":
-                index += 2
-                continue
-            if char == quote:
-                if quote == "'" and value[index + 1 : index + 2] == "'":
+    def __init__(self, first_line: int) -> None:
+        self.first_line = first_line
+        self.stack: list[str] = []
+        self.quote: str | None = None
+        self.segment = ""
+        self.mapping_colon = False
+
+    def scan(self, text: str) -> str | None:
+        """Read one line and return the first lint error, if any."""
+        malformed = "Malformed YAML flow collection"
+        if self.quote is None and text.strip() in ("---", "..."):
+            return malformed
+        index = 0
+        while index < len(text):
+            char = text[index]
+            following = text[index + 1 : index + 2]
+            if self.quote is not None:
+                if self.quote == '"' and char == "\\":
                     index += 2
                     continue
-                quote = None
-            index += 1
-            continue
-        if char in "'\"" and all(
-            token == "?" or token[:1] in "&!"
-            for token in value[scalar_start:index].split()
-        ):
-            # Only where a scalar can start (after a delimiter or the
-            # mapping colon, allowing an anchor/tag/explicit-key
-            # prefix): an apostrophe inside a plain scalar is text.
-            quote = char
-        elif char in "{[,}]":
-            if colons > 1:
-                return True
-            colons = 0
-            scalar_start = index + 1
-        elif char == ":":
-            following = value[index + 1 : index + 2]
-            if following in (" ", "\t", "", ",", "}", "]", "{", "["):
-                colons += 1
-                if colons > 1:
-                    return True
-                scalar_start = index + 1
-        index += 1
-    return colons > 1
-
-
-def _scan_flow_collection(text, stack, quote, segment):
-    """Scan one line of a flow collection for balance.
-
-    Returns ``(stack, quote, segment, bad)``: the still-open ``[``/``{``
-    stack, any quoted scalar left open at end of line, the plain-scalar
-    segment since the last delimiter (so a quote opening on the next
-    line is only honoured where a scalar can start), and whether the
-    line is malformed -- a closer that does not match the opener, or
-    non-comment text after the collection closes (``[a, b] extra``).
-    Brackets and ``#`` inside a quoted scalar are text; a ``#`` after
-    whitespace or a delimiter starts a comment to end of line, as in
-    ``[a, # note``.  A collection may span lines, so an unclosed stack
-    at end of line is not by itself an error.
-    """
-
-    index = 0
-    while index < len(text):
-        char = text[index]
-        if quote is not None:
-            if quote == '"' and char == "\\":
-                index += 2
+                if char == self.quote:
+                    if char == "'" and following == "'":
+                        index += 2
+                        continue
+                    self.quote = None
+                index += 1
                 continue
-            if char == quote:
-                if quote == "'" and text[index + 1 : index + 2] == "'":
-                    index += 2
-                    continue
-                quote = None
+            if char == "#" and (index == 0 or text[index - 1] in " \t[{,"):
+                break
+            if char in "'\"" and all(
+                token == "?" or token[:1] in "&!" for token in self.segment.split()
+            ):
+                # Allow tags/anchors before quoted values and apostrophes
+                # inside plain values such as `It's`.
+                self.quote = char
+                self.segment += char
+            elif char in "[{,]}":
+                self.segment = ""
+                self.mapping_colon = False
+                if char in "[{":
+                    self.stack.append(char)
+                elif char in "]}":
+                    if not self.stack or self.stack.pop() != ("[" if char == "]" else "{"):
+                        return malformed
+                    if not self.stack:
+                        rest = text[index + 1 :].strip()
+                        return malformed if rest and not rest.startswith("#") else None
+            elif char == ":" and (
+                following in (" ", "\t", "", ",", "}", "]", "{", "[")
+                or self.segment.strip() in ('"', "'")
+            ):
+                # JSON-style quoted keys also allow an adjacent value
+                # (`{"title":"x"}`). URLs, times and Foo:Bar are plain text.
+                if self.mapping_colon:
+                    return "Unquoted YAML scalar with ': ' or trailing ':'"
+                self.mapping_colon = True
+                self.segment = ""
+            else:
+                self.segment += char
             index += 1
-            continue
-        if char == "#" and (
-            index == 0 or text[index - 1] in " \t[{,"
-        ):
-            break
-        if char in "'\"" and all(
-            token == "?" or token[:1] in "&!"
-            for token in segment.split()
-        ):
-            quote = char
-            segment += char
-        elif char in "[{":
-            stack.append(char)
-            segment = ""
-        elif char in "]}":
-            if not stack or stack[-1] != ("[" if char == "]" else "{"):
-                return stack, quote, segment, True
-            stack.pop()
-            segment = ""
-            if not stack:
-                rest = text[index + 1 :].strip()
-                return stack, quote, segment, bool(
-                    rest and not rest.startswith("#")
-                )
-        elif char == ":" and text[index + 1 : index + 2] in (
-            " ", "\t", "", ",", "}", "]", "{", "[",
-        ):
-            segment = ""
-        else:
-            segment += char
-        index += 1
-    return stack, quote, segment, False
+        return None
 
 
 def lint_plain_yaml_scalars(path: Path, lines: list[str]) -> list[str]:
@@ -572,10 +524,18 @@ def lint_plain_yaml_scalars(path: Path, lines: list[str]) -> list[str]:
     quote: str | None = None
     block_indent: int | None = None
     plain_indent: int | None = None
-    flow_stack: list[str] | None = None
-    flow_quote: str | None = None
-    flow_segment = ""
-    flow_start = 0
+    flow: _FlowCollection | None = None
+
+    def scan_flow(text: str, number: int) -> None:
+        nonlocal flow
+        if flow is None:
+            flow = _FlowCollection(number)
+        error = flow.scan(text)
+        if error:
+            errors.append(f"{error} in {path.relative_to(REPO_ROOT)}:{number}")
+        if error or not flow.stack:
+            flow = None
+
     for line_number, line in enumerate(lines, 1):
         if quote is not None:
             # Continuation of a multi-line quoted scalar: scalar
@@ -583,33 +543,8 @@ def lint_plain_yaml_scalars(path: Path, lines: list[str]) -> list[str]:
             if _quote_close_index(line, quote, 0) != -1:
                 quote = None
             continue
-        if flow_stack is not None:
-            # A flow collection may span lines; its continuation lines
-            # are collection content, not fields, until it closes.
-            # A document marker inside it (or a mismatched closer, or
-            # text after it closes) is invalid YAML, not a new field.
-            if flow_quote is None and line.strip() in ("---", "..."):
-                rel_path = path.relative_to(REPO_ROOT)
-                errors.append(
-                    f"Malformed YAML flow collection in "
-                    f"{rel_path}:{line_number}"
-                )
-                flow_stack = None
-                continue
-            flow_stack, flow_quote, flow_segment, flow_bad = (
-                _scan_flow_collection(
-                    line, flow_stack, flow_quote, flow_segment
-                )
-            )
-            if flow_bad:
-                rel_path = path.relative_to(REPO_ROOT)
-                errors.append(
-                    f"Malformed YAML flow collection in "
-                    f"{rel_path}:{line_number}"
-                )
-                flow_stack = None
-            elif not flow_stack:
-                flow_stack = None
+        if flow is not None:
+            scan_flow(line, line_number)
             continue
         indent = len(line) - len(line.lstrip(" \t"))
         if block_indent is not None:
@@ -661,27 +596,10 @@ def lint_plain_yaml_scalars(path: Path, lines: list[str]) -> list[str]:
             content = content[1:].lstrip(" \t")
         if not content or content.startswith("#"):
             continue
-        if content.startswith(("[", "{")):
-            # A sequence item can itself be a flow collection; its
-            # contents can still hold an invalid plain scalar
-            # (`- {title: Foo: Bar}`).
-            bad = _flow_scalar_has_second_mapping_colon(
-                strip_yaml_comment(content)
-            )
-            stack, flow_quote, flow_segment, flow_bad = (
-                _scan_flow_collection(content, [], None, "")
-            )
-            if stack and not flow_bad:
-                flow_stack, flow_start = stack, line_number
-            if bad or flow_bad:
-                rel_path = path.relative_to(REPO_ROOT)
-                errors.append(
-                    f"Unquoted YAML scalar with ': ' or trailing ':' "
-                    f"in {rel_path}:{line_number}"
-                    if bad
-                    else f"Malformed YAML flow collection in "
-                    f"{rel_path}:{line_number}"
-                )
+        # A sequence item may itself be an anchored or tagged collection.
+        flow_text = re.sub(r"^(?:[&!]\S+(?:\s+|$))+", "", content)
+        if flow_text.startswith(("[", "{")):
+            scan_flow(flow_text, line_number)
             continue
         quote = _open_quote(content)
         if quote is not None:
@@ -707,52 +625,30 @@ def lint_plain_yaml_scalars(path: Path, lines: list[str]) -> list[str]:
         quote = _open_quote(value)
         if quote is not None:
             continue
-        raw_value = value.strip()
+        # Anchors and tags may precede either a scalar or a nested
+        # mapping. On their own they do not start a plain scalar.
+        value = re.sub(r"^(?:[&!]\S+(?:\s+|$))+", "", value.strip())
+        if value.startswith(("[", "{")):
+            scan_flow(value, line_number)
+            continue
         value = strip_yaml_comment(value)
         if not key.strip() or not value or is_quoted_yaml_scalar(value):
             continue
-        # Anchors and tags may precede either a scalar or a nested
-        # mapping. On their own they do not start a plain scalar.
-        value = re.sub(r"^(?:[&!]\S+(?:\s+|$))+", "", value)
-        if not value or is_quoted_yaml_scalar(value):
-            continue
-        if value.startswith(("[", "{")):
-            bad = _flow_scalar_has_second_mapping_colon(value)
-            # Scan the unstripped value: a '#' inside a quoted item
-            # ('a # b') is text, not a comment truncating the flow.
-            flow_text = re.sub(
-                r"^(?:[&!]\S+(?:\s+|$))+", "", raw_value
-            )
-            stack, flow_quote, flow_segment, flow_bad = (
-                _scan_flow_collection(flow_text, [], None, "")
-            )
-            if stack and not flow_bad:
-                flow_stack, flow_start = stack, line_number
-            if flow_bad and not bad:
-                rel_path = path.relative_to(REPO_ROOT)
-                errors.append(
-                    f"Malformed YAML flow collection in "
-                    f"{rel_path}:{line_number}"
-                )
-        else:
-            # Track the position of the key after any sequence dashes.
-            plain_indent = indent + (len(stripped) - len(content))
-            # A plain scalar also cannot end in ':' or contain a colon
-            # followed by a tab: `title: Foo:`, `title: Foo: # note`,
-            # and `title: Foo:\tBar` are the same "mapping values are
-            # not allowed here" error as ': ', while `Foo:Bar`, URLs,
-            # and times stay valid plain scalars.
-            bad = ": " in value or ":\t" in value or value.endswith(":")
+        # Track the position of the key after any sequence dashes.
+        plain_indent = indent + (len(stripped) - len(content))
+        # A plain scalar cannot end in ':' or contain a colon followed
+        # by whitespace. Foo:Bar, URLs and times remain plain scalars.
+        bad = ": " in value or ":\t" in value or value.endswith(":")
         if bad:
             rel_path = path.relative_to(REPO_ROOT)
             errors.append(
                 f"Unquoted YAML scalar with ': ' or trailing ':' "
                 f"in {rel_path}:{line_number}"
             )
-    if flow_stack is not None:
+    if flow is not None:
         rel_path = path.relative_to(REPO_ROOT)
         errors.append(
-            f"Malformed YAML flow collection in {rel_path}:{flow_start}"
+            f"Malformed YAML flow collection in {rel_path}:{flow.first_line}"
         )
     return errors
 
