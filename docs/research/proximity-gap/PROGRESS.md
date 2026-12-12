@@ -1,5 +1,26 @@
 # Proximity Prize research progress
 
+**2026-12-12 · Recovering a partition of the three fibres.**
+At the first-prime quarter-rate successor, for a fixed union of
+805,306,362 sites, [Lean proves uniqueness](quarter-partition-interpolation.md)
+if the two scaled Wronskians have a common factor leaving degree
+at most **178,956,969** on each side. The [tangent argument](quarter-cubic-tangent.md)
+needs only 345,131,296 units of common ramification. The [Cauchy test](quarter-cauchy-ramification.md)
+and [Frobenius level](quarter-union-level.md) give further restrictions.
+The latter arguments are written. The existence of a qualifying
+union and pencil is still open.
+
+**2026-12-12 · List sizes near dimension and Paley products.**
+For all four rates and positive widths, [six-error descent](six-error-descent.md)
+bounds the list at $k+3$ by $O(P(\log(n)/n^3+1/p^2))$ for $4\mid n$
+and $n\mid p-1$, where $P=\binom n{k+1}/n$. A [pencil argument](general-extra-agreements.md)
+gives the leading constant at $k+d$ when $d\ge2$ is fixed,
+$n=o(p)$ and $p^{d-1/2}=o(n^d)$. These are written estimates.
+For arbitrary polynomial-size Paley sets, [isolated product equalities](paley-isolated-products.md)
+retain an excess forced by any subpower bias. The [sixth moment](paley-product-upper.md)
+has a Lean convolution proof given the incidence input. The quadratic
+character at small scales remains uncontrolled.
+
 **2026-12-12 · Half-rate linear Grand MCA at 70.245% agreement.**
 [Removing a single solution graph](mca-residual-quotient.md) gives a
 weighted hit inequality for every witness. On any injective prime-field
