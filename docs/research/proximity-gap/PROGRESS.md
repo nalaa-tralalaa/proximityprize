@@ -9,6 +9,16 @@ $p\ge2^{178}$ this gives first failure at least **319,491,880**.
 Lean checks the summation, degree-six comparison and budget implications.
 The geometry remains written. Two programs check the finite inequalities.
 
+**2026-12-12 · A gap below full signed bias.**
+For arbitrary $p^{7/20+\epsilon}\le m\le\sqrt p$ rows, the
+[four-site trace estimate](paley-trace-endpoints.md) gives
+$n\Delta^4\le\sqrt p(2-c(m^2/(p\log p))^{2/3})$ with an absolute
+$c>0$. This rules out full bias for $m\sim\sqrt p/5$ and
+$n=\lfloor2\sqrt p\rfloor$ even with both vertex signings.
+Lean checks the finite normalization and transfer inequalities.
+The elliptic and incidence inputs are external. The bound permits
+full bias for two smaller sets.
+
 **2026-12-12 · Short intersections and three tighter list bounds.**
 At $n=2^{30}$ over prime fields $p\ge P_{\rm BLS}$ the new written
 first-failure floors are [350,504,290](short-half.md),
