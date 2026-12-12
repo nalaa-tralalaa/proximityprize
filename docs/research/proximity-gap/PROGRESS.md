@@ -1,5 +1,14 @@
 # Proximity Prize research progress
 
+**2026-12-12 · Half-rate linear Grand MCA at 70.245% agreement.**
+[Removing a single solution graph](mca-residual-quotient.md) gives a
+weighted hit inequality for every witness. On any injective prime-field
+grid, $k\le n/2$, at every positive width, the written bound is
+$M<2^{35}n$ at $\lceil14049n/20000\rceil$ hits. At $n=2^{30}$ and
+$p\ge2^{178}$ this gives first failure at least **319,491,880**.
+Lean checks the summation, degree-six comparison and budget implications.
+The geometry remains written. Two programs check the finite inequalities.
+
 **2026-12-12 · A mixed bound on second and third jets at quarter rate.**
 The [new Taylor calculation](mca-quarter-mixed.md) raises the written
 Grand MCA first-failure lower bound from **588,088,325** to **588,098,623**
