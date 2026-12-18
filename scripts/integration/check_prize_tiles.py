@@ -332,6 +332,24 @@ def persistent_thresholds(body: str) -> dict[int, int]:
     return thresholds
 
 
+def max_b_list(source: str, pr: int) -> list[int]:
+    """The p8k30MaxBList bounds of one pinned source, as exact ints.
+
+    A deeply nested list makes the JSON decoder raise RecursionError,
+    not the ValueError every other malformed definition here raises,
+    and a scalar list body raises TypeError from the length check in
+    ``replay``; both escaped ``main``'s clean "Tile replay failed"
+    report as tracebacks. Refuse both as the malformed bounds they are.
+    """
+    try:
+        max_b = json.loads(definition(source, "p8k30MaxBList"))
+    except RecursionError:
+        raise ValueError(f"Malformed p8k30MaxBList for #{pr}") from None
+    if type(max_b) is not list or not all(type(bound) is int for bound in max_b):
+        raise ValueError(f"Malformed p8k30MaxBList for #{pr}")
+    return max_b
+
+
 def replay(repo: Path, pr: int) -> dict:
     source = read_source(repo, pr, "Subcase2bAncillaryDefsD")
     primary = read_source(repo, pr, "PrimaryRow4_24000_6976")
@@ -347,7 +365,7 @@ def replay(repo: Path, pr: int) -> dict:
         read_source(repo, pr, "Subcase2bPers24BDefs"), "maxPersistentB24B"
     )
     thresholds = persistent_thresholds(persistent)
-    max_b = json.loads(definition(source, "p8k30MaxBList"))
+    max_b = max_b_list(source, pr)
     wide = pr in (787, 789, 795)
     if len(max_b) != (15 if wide else 14) or set(thresholds) != set(range(3, 11)):
         raise ValueError(f"Unexpected shape bounds for #{pr}")
